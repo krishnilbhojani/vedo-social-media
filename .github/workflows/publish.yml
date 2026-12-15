@@ -1,0 +1,87 @@
+# Posts Vedo's next approved post that is due to Instagram and the Facebook Page, and a reel to YouTube too. The posts
+# and the code live in the private repo krishnilbhojani/vedo-social (approved = merged to its main); this job runs here
+# because Actions in a public repo is free, and the media it posts already lives here. It saves what was posted on
+# vedo-social's main through a deploy key (SOCIAL_DEPLOY_KEY).
+#
+# A timer starts it at each posting time and 20 minutes later (vedo-social README, "The posting time"). GitHub drops
+# most scheduled runs, so the two below are only a backup, at 8:07 p.m. and 8:07 a.m. Calgary (UTC-6).
+# Run it by hand with "dry run" on to check the setup.
+name: Publish
+
+on:
+  schedule:
+    - cron: "7 2,14 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only say what would be posted and check every key"
+        type: boolean
+        default: true
+      check_upload:
+        description: "Have Instagram fetch and process a test image (posts nothing)"
+        type: boolean
+        default: false
+      youtube:
+        description: "Put these reels, already on Instagram, on YouTube (post ids, comma-separated); nothing else is posted"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      # This repo, where the media goes so Instagram and Facebook can fetch it.
+      - uses: actions/checkout@v5
+        with:
+          path: media
+
+      # The posts, as main is when the job starts, so a run that waited behind another sees its "posted" record.
+      - uses: actions/checkout@v5
+        with:
+          repository: krishnilbhojani/vedo-social
+          ref: main
+          ssh-key: ${{ secrets.SOCIAL_DEPLOY_KEY }}
+          path: social
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install ffmpeg (for the reel upload check)
+        if: inputs.check_upload
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+
+      - name: Publish
+        working-directory: social
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          MEDIA_DIR: ${{ github.workspace }}/media
+          MEDIA_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/main
+          YOUTUBE_CLIENT_ID: ${{ vars.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_BACKFILL: ${{ inputs.youtube }}
+          TRIGGER_TOKEN_ENDS: ${{ vars.TRIGGER_TOKEN_ENDS }}
+        run: |
+          git -C "$MEDIA_DIR" config user.name "github-actions[bot]"
+          git -C "$MEDIA_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/publish.mjs ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }} ${{ inputs.check_upload && '--check-upload' || '' }} ${YOUTUBE_BACKFILL:+"--youtube=$YOUTUBE_BACKFILL"}
+
+      - name: Save what was posted
+        if: always()
+        working-directory: social
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -d posts ] || exit 0
+          git add posts
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Posted"
+          git push

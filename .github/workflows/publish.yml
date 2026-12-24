@@ -1,4 +1,4 @@
-# Posts Vedo's next approved post that is due to Instagram and the Facebook Page, and a reel to YouTube too. The posts
+# Posts Vedo's next approved post that is due to Instagram, the Facebook Page and the LinkedIn Page, and a reel to YouTube too. The posts
 # and the code live in the private repo krishnilbhojani/vedo-social (approved = merged to its main); this job runs here
 # because Actions in a public repo is free, and the media it posts already lives here. It saves what was posted on
 # vedo-social's main through a deploy key (SOCIAL_DEPLOY_KEY).
@@ -69,6 +69,12 @@ jobs:
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           YOUTUBE_BACKFILL: ${{ inputs.youtube }}
           TRIGGER_TOKEN_ENDS: ${{ vars.TRIGGER_TOKEN_ENDS }}
+          LINKEDIN_ORG_ID: ${{ vars.LINKEDIN_ORG_ID }}
+          LINKEDIN_KEY_ENDS: ${{ vars.LINKEDIN_KEY_ENDS }}
+          LINKEDIN_CLIENT_ID: ${{ secrets.LINKEDIN_CLIENT_ID }}
+          LINKEDIN_CLIENT_SECRET: ${{ secrets.LINKEDIN_CLIENT_SECRET }}
+          LINKEDIN_REFRESH_TOKEN: ${{ secrets.LINKEDIN_REFRESH_TOKEN }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
         run: |
           git -C "$MEDIA_DIR" config user.name "github-actions[bot]"
           git -C "$MEDIA_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
